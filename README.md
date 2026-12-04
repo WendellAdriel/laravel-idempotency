@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="https://github.com/wendelladriel/laravel-idempotency/raw/main/art/banner.png" alt="Laravel Idempotency" height="300"/>
+    <img src="https://github.com/wendelladriel/laravel-idempotency/raw/main/docs/public/icon.png" alt="Laravel Idempotency" height="160"/>
     <p>
         <h1>Laravel Idempotency</h1>
         HTTP idempotency middleware for Laravel applications
