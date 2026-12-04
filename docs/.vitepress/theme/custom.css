@@ -1,43 +1,281 @@
+/* Receipt: thermal paper, monochrome print, and one signal red for replays. */
 :root {
-  --vp-font-family-base: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --vp-font-family-mono: 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --vp-font-family-base: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --rc-ink: #1b1b1d;
+  --rc-red: #d60000;
+  --rc-red-soft: rgba(214, 0, 0, 0.08);
+  --rc-paper: #ffffff;
+  --rc-dots: rgba(27, 27, 29, 0.07);
+  --rc-tear: 10px;
 
   --vp-c-brand-1: #d60000;
-  --vp-c-brand-2: #ef1b1b;
-  --vp-c-brand-3: #ff4d4d;
-  --vp-c-brand-soft: rgba(239, 27, 27, 0.16);
+  --vp-c-brand-2: #b80000;
+  --vp-c-brand-3: #ff2a2a;
+  --vp-c-brand-soft: rgba(214, 0, 0, 0.1);
+
+  --vp-c-bg: #f4f4f2;
+  --vp-c-bg-alt: #ececea;
+  --vp-c-bg-soft: #e6e6e3;
+  --vp-c-divider: #d9d9d5;
+  --vp-c-text-1: #1b1b1d;
+
+  --vp-home-hero-name-color: var(--rc-ink);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(214, 0, 0, 0.18), transparent 65%);
+  --vp-home-hero-image-filter: blur(48px);
+
+  --vp-button-brand-bg: var(--rc-red);
+  --vp-button-brand-hover-bg: #b80000;
+  --vp-button-brand-active-bg: #9a0000;
+  --vp-button-alt-bg: var(--rc-paper);
+  --vp-button-alt-border: var(--rc-ink);
+  --vp-button-alt-text: var(--rc-ink);
+  --vp-button-alt-hover-bg: var(--rc-ink);
+  --vp-button-alt-hover-border: var(--rc-ink);
+  --vp-button-alt-hover-text: var(--rc-paper);
+
+  --vp-custom-block-tip-bg: var(--rc-red-soft);
+  --vp-custom-block-tip-border: transparent;
 }
 
 .dark {
-  --vp-c-brand-1: #ff6b6b;
-  --vp-c-brand-2: #ff3b3b;
-  --vp-c-brand-3: #ef1b1b;
-  --vp-c-brand-soft: rgba(255, 59, 59, 0.18);
+  --rc-ink: #f2f2ef;
+  --rc-red: #ff4d4d;
+  --rc-red-soft: rgba(255, 77, 77, 0.1);
+  --rc-paper: #1c1c1f;
+  --rc-dots: rgba(242, 242, 239, 0.06);
+
+  --vp-c-bg: #111113;
+  --vp-c-bg-alt: #0c0c0d;
+  --vp-c-bg-soft: #19191c;
+  --vp-c-bg-elv: #19191c;
+  --vp-c-divider: #2a2a2e;
+  --vp-c-gutter: #070708;
+  --vp-c-text-1: #f2f2ef;
+
+  --vp-c-brand-1: #ff4d4d;
+  --vp-c-brand-2: #ff2a2a;
+  --vp-c-brand-3: #d60000;
+  --vp-c-brand-soft: rgba(255, 77, 77, 0.14);
+
+  --vp-button-brand-bg: #ff4d4d;
+  --vp-button-brand-hover-bg: #ff6b6b;
+  --vp-button-brand-active-bg: #d60000;
+  --vp-button-brand-text: #111113;
+  --vp-button-brand-hover-text: #111113;
+  --vp-button-brand-active-text: #111113;
 }
 
-body,
-.VPNav,
-.VPSidebar,
-.VPDoc,
-.VPDocAside,
-.vp-doc {
-  font-family: var(--vp-font-family-base);
+/* A faint dot grid, like the backing of a receipt roll. */
+.VPHome {
+  background-image: radial-gradient(var(--rc-dots) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
+/* Square, printed headings with monospace labels. */
 .vp-doc h1,
 .vp-doc h2,
 .vp-doc h3,
-.vp-doc h4,
-.vp-doc h5,
-.vp-doc h6 {
-  font-family: var(--vp-font-family-base);
+.VPHero .name,
+.VPFeature .title {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-.vp-doc code,
-.vp-doc pre,
-.vp-doc kbd,
-.vp-doc samp {
+.VPHero .name {
   font-family: var(--vp-font-family-mono);
+  font-size: 50px;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.VPHero .text {
+  color: var(--rc-red);
+  font-weight: 700;
+}
+
+.VPHero .name,
+.VPHero .text {
+  text-wrap: balance;
+}
+
+.VPButton {
+  border-radius: 2px !important;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.vp-doc h2 {
+  border-top: 2px dashed var(--vp-c-divider);
+}
+
+.vp-doc h2::before {
+  content: '## ';
+  font-family: var(--vp-font-family-mono);
+  color: var(--rc-red);
+}
+
+/* Feature cards are receipt stubs with a torn bottom edge. */
+.VPHome .VPFeatures .VPFeature {
+  position: relative;
+  border: none;
+  border-radius: 0;
+  background: var(--rc-paper);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 24px -20px rgba(0, 0, 0, 0.4);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--rc-tear) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--rc-tear) 100%;
+}
+
+.VPFeature .box {
+  padding-bottom: 34px;
+}
+
+.VPFeature .title {
+  font-family: var(--vp-font-family-mono);
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--vp-c-divider);
+}
+
+/* Tables are itemised like a receipt. */
+.vp-doc table {
+  border-collapse: collapse;
+  border-top: 2px dashed var(--vp-c-text-1);
+  border-bottom: 2px dashed var(--vp-c-text-1);
+}
+
+.vp-doc th {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  background: transparent;
+}
+
+.vp-doc td,
+.vp-doc th {
+  border: none;
+  border-bottom: 1px dashed var(--vp-c-divider);
+}
+
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
+}
+
+.vp-doc :not(pre) > code {
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg-soft);
+  border-radius: 2px;
+}
+
+/* Two receipts under the hero: a request and its replayed retry. */
+.rc-receipts {
+  max-width: 1152px;
+  margin: 8px auto 0;
+  padding: 0 24px 48px;
+}
+
+.rc-receipts-label {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--vp-c-text-2);
+  margin-bottom: 14px;
+}
+
+.rc-receipts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+.rc-receipt {
+  position: relative;
+  padding: 22px 24px 34px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  background: var(--rc-paper);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.08));
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--rc-tear) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--rc-tear) 100%;
+}
+
+.rc-receipt header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 2px dashed var(--vp-c-divider);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rc-receipt header strong {
+  color: var(--vp-c-text-1);
+}
+
+.rc-receipt.is-replayed header strong {
+  color: var(--rc-red);
+}
+
+.rc-receipt dl {
+  margin: 0;
+}
+
+.rc-receipt dl div {
+  display: flex;
+  gap: 8px;
+  line-height: 2;
+}
+
+/* Dot leaders between each header name and its value. */
+.rc-receipt dt {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  color: var(--vp-c-text-2);
+  white-space: nowrap;
+}
+
+.rc-receipt dt::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px dotted var(--vp-c-divider);
+  margin-bottom: 8px;
+}
+
+.rc-receipt dd {
+  margin: 0;
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+}
+
+.rc-receipt.is-replayed dl div:last-child dd {
+  color: var(--rc-red);
+}
+
+.rc-receipt footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--vp-c-divider);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--vp-c-text-2);
+}
+
+@media (max-width: 768px) {
+  .rc-receipts-row {
+    grid-template-columns: 1fr;
+  }
+
+  .VPHero .name {
+    font-size: 36px;
+  }
 }
