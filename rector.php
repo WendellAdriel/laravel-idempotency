@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
-use Rector\CodingStyle\Rector\PostInc\PostIncDecToPreIncDecRector;
 use Rector\Config\RectorConfig;
 
 return RectorConfig::configure()
@@ -25,7 +24,4 @@ return RectorConfig::configure()
         instanceOf: true,
         earlyReturn: true,
         rectorPreset: true,
-    )
-    ->withSkip([
-        PostIncDecToPreIncDecRector::class,
-    ]);
+    );
