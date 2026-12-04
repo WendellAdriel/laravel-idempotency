@@ -112,10 +112,21 @@
   border-top: 2px dashed var(--vp-c-divider);
 }
 
-.vp-doc h2::before {
-  content: '## ';
+/* The permalink is the section marker: a red ## that stays visible. */
+.vp-doc h2 {
+  padding-left: 1.6em;
+}
+
+.vp-doc h2 .header-anchor {
+  left: 0;
+  margin-left: 0;
+  opacity: 1;
   font-family: var(--vp-font-family-mono);
   color: var(--rc-red);
+}
+
+.vp-doc h2 .header-anchor::before {
+  content: '##';
 }
 
 /* Feature cards are receipt stubs with a torn bottom edge. */
