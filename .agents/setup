@@ -53,6 +53,7 @@ install_composer() {
 install_go() {
   local go_version root=/usr/local/go
   go_version="$(awk '$1 == "go" { print $2; exit }' go/go.mod)"
+  [[ "$go_version" == *.*.* ]] || go_version="$go_version.0"
   if [[ "$("$root/bin/go" env GOVERSION 2>/dev/null || true)" == "go$go_version" ]]; then
     echo "go $go_version already installed"
   else
@@ -94,7 +95,7 @@ install_go_tool() {
   local name="$1" module="$2" version="$3"
   local gobin
   gobin="$(go env GOPATH)/bin"
-  if [[ -x "$gobin/$name" ]] && go version -m "$gobin/$name" | grep -q "^[[:space:]]*mod[[:space:]].*[[:space:]]$version[[:space:]]"; then
+  if [[ -x "$gobin/$name" ]] && go version -m "$gobin/$name" | grep -q "^[[:space:]]*mod[[:space:]].*[[:space:]]${version}[[:space:]]"; then
     echo "$name $version already installed"
   else
     GOBIN="$gobin" go install "$module@$version"
@@ -143,6 +144,10 @@ if [[ -f go/go.mod ]]; then
   step "Go module" prepare_go
 fi
 
-[[ -f "$demos_root/php/artisan" ]] && step "PHP demo" prepare_php_demo
-[[ -f "$demos_root/go/go.mod" ]] && command -v go >/dev/null 2>&1 && step "Go demo" prepare_go_demo
-exit 0
+if [[ -f "$demos_root/php/artisan" ]]; then
+  step "PHP demo" prepare_php_demo
+fi
+
+if [[ -f "$demos_root/go/go.mod" ]] && command -v go >/dev/null 2>&1; then
+  step "Go demo" prepare_go_demo
+fi
