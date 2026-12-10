@@ -2,7 +2,7 @@ use laravel::auth::{Authenticatable, Authenticate, RequestGuard};
 use laravel::cache;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
-use laravel::http::{Json, Request, StatusCode};
+use laravel::http::{Json, Middleware, Next, Request, Response, StatusCode};
 use laravel::testing::prelude::*;
 use laravel_idempotency::{Category, IdempotencyServiceProvider, Idempotent, Scope};
 use serde_json::{Value, json};
@@ -24,6 +24,17 @@ async fn fail() -> laravel::Result<()> {
     cache::increment_or_add("orders", 1, 1.hours()).await?;
 
     Err(laravel::abort(StatusCode::SERVICE_UNAVAILABLE))
+}
+
+/// Reads the input before the idempotency middleware, as the CSRF check may.
+#[derive(Clone)]
+struct ReadInput;
+
+impl Middleware for ReadInput {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        request.load_input().await?;
+        Ok(next.run(request).await)
+    }
 }
 
 /// A user the test guard finds by the `X-User` header.
@@ -93,6 +104,9 @@ pub fn configure() -> ApplicationBuilder {
                     .middleware((Authenticate::via::<HeaderGuard>(), Idempotent::new()));
                 route.post("/slow", create_slowly).middleware(Idempotent::new());
                 route.post("/failing-stored", fail).middleware(Idempotent::new());
+                route
+                    .post("/read-orders", create_order)
+                    .middleware((ReadInput, Idempotent::new()));
             });
         })
 }

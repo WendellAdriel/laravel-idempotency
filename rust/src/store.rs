@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::fmt::Write as _;
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 
 use base64::Engine as _;
@@ -92,15 +94,33 @@ pub(crate) async fn load_input(request: Request, input: &str) -> laravel::Result
     };
 
     let (sender, receiver) = mpsc::unbounded();
+    let closer = sender.clone();
+    let read = Arc::new(AtomicBool::new(false));
     let (parts, body) = request.into_http().into_parts();
     let tee = Tee {
         body,
         sender: Some(sender),
+        read: Arc::clone(&read),
     };
     let mut request = Request::from_http(laravel::axum::http::Request::from_parts(parts, Body::new(tee)));
 
-    let (loaded, described) = laravel::task::join!(request.load_input(), describe_multipart(receiver, boundary, input));
+    let load = async {
+        let loaded = request.load_input().await;
+        // The framework may stop reading early, or not read at all, so the channel ends here.
+        closer.close_channel();
+        loaded
+    };
+    let (loaded, described) = laravel::task::join!(load, describe_multipart(receiver, boundary, input));
     loaded?;
+
+    if !read.load(Ordering::Acquire) {
+        // An earlier middleware read the body, so only the text fields the framework kept are
+        // left to describe; uploaded files aren't visible from here.
+        let mut fields: Map<String, Value> = request.parse()?;
+        fields.remove(input);
+        let described = canonical(&Value::Object(fields).to_string(), None)?;
+        return Ok((request, Some(described)));
+    }
     let described = described.map_err(|error| laravel::abort_with(StatusCode::BAD_REQUEST, error.to_string()))?;
 
     Ok((request, Some(described)))
@@ -110,6 +130,8 @@ pub(crate) async fn load_input(request: Request, input: &str) -> laravel::Result
 struct Tee {
     body: Body,
     sender: Option<mpsc::UnboundedSender<Result<Bytes, Infallible>>>,
+    /// Whether any of the body went through, which it doesn't when the input was already read.
+    read: Arc<AtomicBool>,
 }
 
 impl http_body::Body for Tee {
@@ -124,6 +146,7 @@ impl http_body::Body for Tee {
         match &polled {
             Poll::Ready(Some(Ok(frame))) => {
                 if let (Some(data), Some(sender)) = (frame.data_ref(), &self.sender) {
+                    self.read.store(true, Ordering::Release);
                     // The receiver is gone only when describing failed, which the caller reports...
                     let _ = sender.unbounded_send(Ok(data.clone()));
                 }

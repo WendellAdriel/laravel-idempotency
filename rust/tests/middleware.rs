@@ -266,6 +266,25 @@ async fn uploads_are_fingerprinted_by_their_contents(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn forms_read_by_an_earlier_middleware_are_fingerprinted_by_their_fields(app: Application) {
+    let send = |item: &'static str| {
+        app.post("/api/read-orders")
+            .header("Idempotency-Key", "read")
+            .attach("receipt", Attachment::from_data(b"paid".to_vec(), "receipt.txt"))
+            .form([("item", item)])
+    };
+
+    laravel::task::timeout(5.seconds(), send("book"))
+        .await
+        .expect("the request finishes")
+        .assert_created();
+    send("book").await.assert_header("idempotency-replayed", "true");
+    send("pen").await.assert_unprocessable();
+
+    assert_eq!(orders().await, 1);
+}
+
+#[laravel::test(app = create)]
 async fn logged_in_users_share_keys_across_addresses_but_not_with_each_other(app: Application) {
     let send = |user: &'static str, ip: [u8; 4]| {
         app.post("/api/user-orders")
