@@ -218,6 +218,27 @@ fn keys_are_random_and_fields_carry_them() {
     );
 }
 
+#[cfg(feature = "minijinja")]
+fn create_with_views() -> Application {
+    Application::configure()
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"))
+        .with_providers(|providers| {
+            providers.add(laravel_idempotency::IdempotencyServiceProvider);
+        })
+        .create()
+}
+
+#[cfg(feature = "minijinja")]
+#[laravel::test(app = create_with_views)]
+fn views_render_the_field_with_idempotency_field() {
+    let html = laravel::view::view("form", ()).render().expect("the view renders");
+
+    assert_eq!(
+        html.as_str().trim(),
+        r#"<input type="hidden" name="_idempotency_key" value="a&quot;b" autocomplete="off">"#
+    );
+}
+
 /// Returns the number of the order a response describes.
 fn number(response: &TestResponse) -> i64 {
     response.json()["number"]
