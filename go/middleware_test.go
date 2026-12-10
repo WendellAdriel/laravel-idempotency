@@ -93,9 +93,9 @@ func TestTheKeyRequirement(t *testing.T) {
 		wantCreated int64
 	}{
 		{name: "required by default", wantStatus: http.StatusBadRequest},
-		{name: "optional route", middleware: idempotency.Idempotent{Key: idempotency.OptionalKey}, wantStatus: http.StatusCreated, wantCreated: 1},
+		{name: "optional route", middleware: idempotency.Idempotent{KeyRequirement: idempotency.OptionalKey}, wantStatus: http.StatusCreated, wantCreated: 1},
 		{name: "optional by config", env: map[string]string{"IDEMPOTENCY_REQUIRED": "false"}, wantStatus: http.StatusCreated, wantCreated: 1},
-		{name: "route requires over config", middleware: idempotency.Idempotent{Key: idempotency.RequireKey}, env: map[string]string{"IDEMPOTENCY_REQUIRED": "false"}, wantStatus: http.StatusBadRequest},
+		{name: "route requires over config", middleware: idempotency.Idempotent{KeyRequirement: idempotency.RequireKey}, env: map[string]string{"IDEMPOTENCY_REQUIRED": "false"}, wantStatus: http.StatusBadRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -1,6 +1,7 @@
 package idempotency
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"time"
@@ -38,13 +39,17 @@ const (
 // retry that arrives while the first request still runs gets a 409 with a
 // Retry-After header. Replayed responses carry Idempotency-Replayed: true.
 //
+// Only buffered responses are stored. Streams, files, and downloads run again
+// on every retry, as does any response other than a 1xx, 204, or 3xx that has
+// no body.
+//
 // The middleware locks each key through the application's cache, so servers
 // that share keys must share a cache store, such as database or redis.
 type Idempotent struct {
 	// TTL replaces [Config.TTL] for the route.
 	TTL time.Duration
-	// Key replaces [Config.Required] for the route.
-	Key Requirement
+	// KeyRequirement replaces [Config.Required] for the route.
+	KeyRequirement Requirement
 	// Scope replaces [Config.Scope] for the route.
 	Scope Scope
 	// Header replaces [Config.Header] for the route.
@@ -52,7 +57,8 @@ type Idempotent struct {
 	// LockTimeout replaces [Config.LockTimeout] for the route.
 	LockTimeout time.Duration
 	// DontCache replaces [Config.DontCache] for the route when it isn't nil.
-	// An empty, non-nil slice stores every response.
+	// An empty, non-nil slice, DontCache: []idempotency.Category{}, stores
+	// every response even when the config skips some.
 	DontCache []Category
 }
 
@@ -70,7 +76,11 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 
 	clientKey := r.Header.Get(cfg.Header)
 	if clientKey == "" {
-		clientKey = inputKey(r, cfg.Input)
+		key, err := inputKey(r, cfg.Input)
+		if err != nil {
+			return web.Fail(err)
+		}
+		clientKey = key
 	}
 	if clientKey == "" {
 		if !cfg.Required {
@@ -88,19 +98,8 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	store := cache.From(r)
-	stored, found, err := store.Get[storedResponse](r, responseKey(storageKey))
-	if err != nil {
-		return web.Fail(err)
-	}
-	if found {
-		if stored.Fingerprint != signature {
-			return web.Fail(&web.Error{
-				Status:  http.StatusUnprocessableEntity,
-				Message: "Idempotency key already used with different request parameters.",
-			})
-		}
-
-		return stored.response()
+	if res := replay(r, store, storageKey, signature); res != nil {
+		return res
 	}
 
 	lock := store.Lock(lockKey(storageKey), cfg.LockTimeout)
@@ -117,19 +116,28 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	defer func() { _, _ = lock.Release(r) }() // The lock expires on its own if the release fails.
 
+	// A retry may have missed the cache just before the first request stored
+	// its response and released the lock.
+	if res := replay(r, store, storageKey, signature); res != nil {
+		return res
+	}
+
 	res := next(r)
 	if !storable(res, cfg.DontCache) {
 		return res
 	}
 
-	if err := store.Put(r, responseKey(storageKey), newStoredResponse(res, signature), cfg.TTL); err != nil {
+	// A client that disconnects cancels r, but its retry still needs the
+	// response, so the writes outlive the request.
+	ctx := context.WithoutCancel(r)
+	if err := store.Put(ctx, responseKey(storageKey), newStoredResponse(res, signature), cfg.TTL); err != nil {
 		r.Report(err)
 
 		return res
 	}
 
 	now := date.Now(r)
-	err = manager.remember(r, who, Entry{
+	err = manager.remember(ctx, who, Entry{
 		Scope:      who.scope,
 		Identifier: who.identifier,
 		Key:        clientKey,
@@ -147,11 +155,30 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
+// replay returns the stored response for storageKey, a 422 when it was stored
+// for another payload, or nil when nothing is stored.
+func replay(r *web.Request, store *cache.Cache, storageKey, signature string) *web.Response {
+	stored, found, err := store.Get[storedResponse](r, responseKey(storageKey))
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case !found:
+		return nil
+	case stored.Fingerprint != signature:
+		return web.Fail(&web.Error{
+			Status:  http.StatusUnprocessableEntity,
+			Message: "Idempotency key already used with different request parameters.",
+		})
+	default:
+		return stored.response()
+	}
+}
+
 func (m Idempotent) resolve(cfg Config) Config {
 	if m.TTL != 0 {
 		cfg.TTL = m.TTL
 	}
-	switch m.Key {
+	switch m.KeyRequirement {
 	case RequireKey:
 		cfg.Required = true
 	case OptionalKey:
@@ -205,22 +232,23 @@ func (o owner) String() string {
 
 // inputKey reads the key from the query string or the body field input, for
 // forms that send it with the idempotencyField view function.
-func inputKey(r *web.Request, input string) string {
+func inputKey(r *web.Request, input string) (string, error) {
 	if key := r.URL.Query().Get(input); key != "" {
-		return key
+		return key, nil
 	}
 
 	fields, err := r.Bind[map[string]any]()
 	if err != nil {
-		return ""
+		return "", err
 	}
 	key, _ := fields[input].(string)
 
-	return key
+	return key, nil
 }
 
 // storable reports whether res can be replayed later. Streams and files have
-// no buffered body, so only bodyless statuses may have a nil body.
+// no buffered body, so a nil body is only stored for 1xx, 204, and 3xx
+// responses, which have no body to lose.
 func storable(res *web.Response, dontCache []Category) bool {
 	status := statusOf(res)
 	if slices.Contains(dontCache, CategoryOf(status)) {
