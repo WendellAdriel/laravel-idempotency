@@ -96,12 +96,12 @@ const frameworks = computed<Framework[]>(() => theme.value.frameworks ?? [])
 }
 
 .fw-card code {
-  overflow-x: auto;
   padding: 8px 12px;
   border-radius: 6px;
   background: var(--vp-c-bg);
   font-size: 12px;
-  white-space: nowrap;
+  /* Long module paths wrap at their slashes instead of hiding behind a scrollbar. */
+  overflow-wrap: anywhere;
 }
 
 .fw-card-link {
