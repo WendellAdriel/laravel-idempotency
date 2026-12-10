@@ -188,8 +188,9 @@ impl Middleware for Idempotent {
             method: request.method().to_string(),
         };
         // A client that disconnects drops this future, but its retry still needs the response, so
-        // the handler and storing its response run in a task of their own. When the handler
-        // panics, the lock isn't released and expires after the lock timeout.
+        // the handler and storing its response run in a task of their own. The framework turns a
+        // handler panic into a `500` response; only a panic while storing leaves the lock to
+        // expire after the lock timeout.
         laravel::task::spawn(async move {
             let response = next.run(request).await;
             let stored = remember(response, fingerprint, pending, &config).await;
