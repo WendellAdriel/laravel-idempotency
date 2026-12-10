@@ -138,13 +138,8 @@ impl Middleware for Idempotent {
             )));
         }
 
-        let (mut request, multipart) = if store::media_type(&request) == "multipart/form-data" {
-            let (request, raw) = store::buffer_body(request).await?;
-            (request, Some(raw))
-        } else {
-            (request, None)
-        };
-        request.load_input().await?;
+        // The body may carry the key, and the fingerprint needs it either way...
+        let (request, multipart) = store::load_input(request, &config.input).await?;
 
         let Some(client_key) = client_key(&request, &config) else {
             if config.required {

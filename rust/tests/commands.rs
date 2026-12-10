@@ -114,7 +114,7 @@ async fn forget_all_removes_every_response(app: Application) -> laravel::Result<
         .assert_successful()
         .assert_error_output_contains("Removed 2 idempotent entries.");
 
-    assert!(laravel_idempotency::entries().await?.is_empty());
+    assert_eq!(laravel_idempotency::entries().await?.len(), 0);
     Ok(())
 }
 

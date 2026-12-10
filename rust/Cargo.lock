@@ -1778,11 +1778,14 @@ name = "laravel-rust-idempotency"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "bytes",
+ "futures-channel",
  "hex",
  "http-body",
  "http-body-util",
  "laravel-rust",
  "laravel-rust-http",
+ "multer",
  "serde",
  "serde_json",
  "sha2",

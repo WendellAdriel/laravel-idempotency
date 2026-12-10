@@ -3,6 +3,7 @@
 mod common;
 
 use common::{create, orders};
+use laravel::http::client::Attachment;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -221,4 +222,44 @@ fn number(response: &TestResponse) -> i64 {
     response.json()["number"]
         .as_i64()
         .expect("the handlers answer with an order number")
+}
+
+#[laravel::test(app = create)]
+async fn integers_past_u64_keep_their_own_fingerprint(app: Application) {
+    let send = |body: &'static str| {
+        app.post("/api/orders")
+            .header("Idempotency-Key", "huge")
+            .header("content-type", "application/json")
+            .body(body)
+    };
+
+    send(r#"{"amount":18446744073709551617}"#).await.assert_created();
+    send(r#"{"amount":18446744073709551616}"#).await.assert_unprocessable();
+
+    assert_eq!(orders().await, 1);
+}
+
+#[laravel::test(app = create)]
+async fn uploads_are_fingerprinted_by_their_contents(app: Application) {
+    let upload = |contents: &'static str| {
+        app.post("/api/orders")
+            .header("Idempotency-Key", "upload")
+            .attach(
+                "receipt",
+                Attachment::from_data(contents.as_bytes().to_vec(), "receipt.txt"),
+            )
+            .form([("item", "book")])
+    };
+
+    upload("paid").await.assert_created();
+    upload("paid").await.assert_header("idempotency-replayed", "true");
+    upload("void").await.assert_unprocessable();
+
+    app.post("/api/orders")
+        .attach("receipt", Attachment::from_data(b"paid".to_vec(), "receipt.txt"))
+        .form([("item", "book"), ("_idempotency_key", "upload")])
+        .await
+        .assert_header("idempotency-replayed", "true");
+
+    assert_eq!(orders().await, 1);
 }

@@ -1,12 +1,19 @@
+use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::fmt::Write as _;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use bytes::Bytes;
+use futures_channel::mpsc;
 use http_body_util::BodyExt as _;
 use laravel::axum::body::Body;
 use laravel::http::{HeaderMap, HeaderValue, Request, Response, StatusCode, header};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::value::RawValue;
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 /// A response kept for replay, with the fingerprint of the request that produced it.
@@ -70,41 +77,133 @@ impl StoredResponse {
     }
 }
 
-/// Reads the request's body into memory and puts it back, so a multipart body can be hashed
-/// before the framework parses it.
-pub(crate) async fn buffer_body(request: Request) -> laravel::Result<(Request, Vec<u8>)> {
-    let (parts, body) = request.into_http().into_parts();
-    let bytes = body.collect().await?.to_bytes();
-    let raw = bytes.to_vec();
+/// Reads the request's input. A multipart body is also described as the framework reads it, so
+/// its files are hashed without holding the body in memory, under the framework's upload limits.
+/// Returns the request and, for a multipart body, the digest of its description.
+pub(crate) async fn load_input(request: Request, input: &str) -> laravel::Result<(Request, Option<String>)> {
+    let boundary = (media_type(&request) == "multipart/form-data")
+        .then(|| request.header(header::CONTENT_TYPE).map(multer::parse_boundary))
+        .flatten()
+        .and_then(Result::ok);
+    let Some(boundary) = boundary else {
+        let mut request = request;
+        request.load_input().await?;
+        return Ok((request, None));
+    };
 
-    Ok((
-        Request::from_http(laravel::axum::http::Request::from_parts(parts, Body::from(bytes))),
-        raw,
-    ))
+    let (sender, receiver) = mpsc::unbounded();
+    let (parts, body) = request.into_http().into_parts();
+    let tee = Tee {
+        body,
+        sender: Some(sender),
+    };
+    let mut request = Request::from_http(laravel::axum::http::Request::from_parts(parts, Body::new(tee)));
+
+    let (loaded, described) = laravel::task::join!(request.load_input(), describe_multipart(receiver, boundary, input));
+    loaded?;
+    let described = described.map_err(|error| laravel::abort_with(StatusCode::BAD_REQUEST, error.to_string()))?;
+
+    Ok((request, Some(described)))
+}
+
+/// Passes a body through and copies its bytes to a channel.
+struct Tee {
+    body: Body,
+    sender: Option<mpsc::UnboundedSender<Result<Bytes, Infallible>>>,
+}
+
+impl http_body::Body for Tee {
+    type Data = Bytes;
+    type Error = laravel::axum::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<http_body::Frame<Bytes>, Self::Error>>> {
+        let polled = Pin::new(&mut self.body).poll_frame(context);
+        match &polled {
+            Poll::Ready(Some(Ok(frame))) => {
+                if let (Some(data), Some(sender)) = (frame.data_ref(), &self.sender) {
+                    // The receiver is gone only when describing failed, which the caller reports...
+                    let _ = sender.unbounded_send(Ok(data.clone()));
+                }
+                if self.body.is_end_stream() {
+                    self.sender = None;
+                }
+            }
+            Poll::Ready(_) => self.sender = None,
+            Poll::Pending => {}
+        }
+        polled
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> http_body::SizeHint {
+        self.body.size_hint()
+    }
+}
+
+/// Describes a multipart body: each text field but the key's, and each file's name, type, size,
+/// and content hash, so two uploads of the same file match whatever boundary the client picks.
+async fn describe_multipart(
+    receiver: mpsc::UnboundedReceiver<Result<Bytes, Infallible>>,
+    boundary: String,
+    input: &str,
+) -> multer::Result<String> {
+    let mut multipart = multer::Multipart::new(receiver, boundary);
+    let mut fields: Vec<(String, Value)> = Vec::new();
+    while let Some(mut field) = multipart.next_field().await? {
+        let name = field.name().unwrap_or_default().to_owned();
+        let Some(file_name) = field.file_name().map(str::to_owned) else {
+            if name != input {
+                fields.push((name, Value::String(field.text().await?)));
+            }
+            continue;
+        };
+
+        let content_type = field.content_type().map(ToString::to_string);
+        let (mut hash, mut size) = (Sha256::new(), 0_u64);
+        while let Some(chunk) = field.chunk().await? {
+            size += chunk.len() as u64;
+            hash.update(&chunk);
+        }
+        let file = json!({
+            "name": file_name,
+            "type": content_type,
+            "size": size,
+            "hash": hex::encode(hash.finalize()),
+        });
+        fields.push((name, file));
+    }
+
+    // Fields keep their order within a name, as repeated fields form a list...
+    fields.sort_by(|left, right| left.0.cmp(&right.0));
+    let described = serde_json::to_string(&fields).expect("strings and numbers always serialize");
+
+    Ok(canonical(&described, None).unwrap_or_else(|_| digest(&[described.as_bytes()])))
 }
 
 /// Describes the request's payload, so a retry that reuses a key with other parameters is
 /// refused. It ignores JSON key order, form field order, the multipart boundary, and the input
-/// field that carries the key. `multipart` holds a multipart body read before parsing.
-pub(crate) fn fingerprint(request: &Request, input: &str, multipart: Option<&[u8]>) -> laravel::Result<String> {
+/// field that carries the key. `multipart` is the digest [`load_input`] returns for a multipart
+/// body.
+pub(crate) fn fingerprint(request: &Request, input: &str, multipart: Option<&str>) -> laravel::Result<String> {
     let media_type = media_type(request);
-    let payload = if let Some(raw) = multipart {
-        digest(&[&without_boundary(request, raw)])
+    let payload = if let Some(described) = multipart {
+        described.to_owned()
     } else if media_type == "application/json" || media_type.ends_with("+json") {
         let raw = request.content().map_or_default(AsRef::as_ref);
-        match serde_json::from_slice::<Value>(raw) {
-            Ok(mut value) => {
-                if let Value::Object(fields) = &mut value {
-                    fields.remove(input);
-                }
-                canonical(&value)
-            }
-            Err(_) => digest(&[raw]),
-        }
+        std::str::from_utf8(raw)
+            .ok()
+            .and_then(|text| canonical(text, Some(input)).ok())
+            .unwrap_or_else(|| digest(&[raw]))
     } else if media_type == "application/x-www-form-urlencoded" {
         let mut fields: Map<String, Value> = request.parse()?;
         fields.remove(input);
-        canonical(&Value::Object(fields))
+        canonical(&Value::Object(fields).to_string(), None)?
     } else {
         digest(&[request.content().map_or_default(AsRef::as_ref)])
     };
@@ -196,63 +295,48 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
-/// Replaces the multipart boundary, which clients pick at random for each request.
-fn without_boundary(request: &Request, raw: &[u8]) -> Vec<u8> {
-    let boundary = request
-        .header(header::CONTENT_TYPE)
-        .and_then(|value| value.split(';').find_map(|part| part.trim().strip_prefix("boundary=")))
-        .map(|boundary| boundary.trim_matches('"').to_owned());
-    let Some(boundary) = boundary.filter(|boundary| !boundary.is_empty()) else {
-        return raw.to_vec();
-    };
-
-    let needle = boundary.as_bytes();
-    let mut normalized = Vec::with_capacity(raw.len());
-    let mut rest = raw;
-    while let Some(position) = rest.windows(needle.len()).position(|window| window == needle) {
-        normalized.extend_from_slice(&rest[..position]);
-        normalized.extend_from_slice(b"boundary");
-        rest = &rest[position + needle.len()..];
-    }
-    normalized.extend_from_slice(rest);
-    normalized
-}
-
-/// Hashes `value` as JSON with every object's keys sorted, so key order doesn't change it.
-fn canonical(value: &Value) -> String {
-    fn write_sorted(value: &Value, out: &mut String) {
-        match value {
-            Value::Object(fields) => {
-                let mut keys: Vec<&String> = fields.keys().collect();
-                keys.sort();
+/// Hashes JSON text with every object's keys sorted, leaving out the top-level `skip` field.
+/// Numbers keep their written digits, so integers too large for a `u64` or an `f64` stay apart.
+fn canonical(json: &str, skip: Option<&str>) -> serde_json::Result<String> {
+    fn write(raw: &RawValue, skip: Option<&str>, out: &mut String) -> serde_json::Result<()> {
+        let text = raw.get().trim();
+        match text.as_bytes().first() {
+            Some(b'{') => {
+                let fields: BTreeMap<String, Box<RawValue>> = serde_json::from_str(text)?;
                 out.push('{');
-                for (index, key) in keys.into_iter().enumerate() {
+                let kept = fields.iter().filter(|(name, _)| Some(name.as_str()) != skip);
+                for (index, (name, value)) in kept.enumerate() {
                     if index > 0 {
                         out.push(',');
                     }
-                    out.push_str(&Value::String(key.clone()).to_string());
+                    out.push_str(&serde_json::to_string(name)?);
                     out.push(':');
-                    write_sorted(&fields[key], out);
+                    write(value, None, out)?;
                 }
                 out.push('}');
             }
-            Value::Array(items) => {
+            Some(b'[') => {
+                let items: Vec<Box<RawValue>> = serde_json::from_str(text)?;
                 out.push('[');
                 for (index, item) in items.iter().enumerate() {
                     if index > 0 {
                         out.push(',');
                     }
-                    write_sorted(item, out);
+                    write(item, None, out)?;
                 }
                 out.push(']');
             }
-            other => out.push_str(&other.to_string()),
+            Some(b'"') => out.push_str(&serde_json::to_string(&serde_json::from_str::<String>(text)?)?),
+            _ => out.push_str(text),
         }
+        Ok(())
     }
 
-    let mut encoded = String::new();
-    write_sorted(value, &mut encoded);
-    digest(&[encoded.as_bytes()])
+    let raw: Box<RawValue> = serde_json::from_str(json)?;
+    let mut encoded = String::with_capacity(json.len());
+    write(&raw, skip, &mut encoded)?;
+
+    Ok(digest(&[encoded.as_bytes()]))
 }
 
 pub(crate) fn digest(parts: &[&[u8]]) -> String {
