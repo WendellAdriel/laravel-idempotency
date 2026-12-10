@@ -1,0 +1,55 @@
+[package]
+name = "laravel-rust-idempotency"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Safe retries for POST, PUT, and PATCH requests in Laravel for Rust applications."
+repository = "https://github.com/WendellAdriel/laravel-idempotency"
+homepage = "https://laravel-idempotency.wendelladriel.com/rust/overview"
+documentation = "https://docs.rs/laravel-rust-idempotency"
+readme = "README.md"
+license = "MIT"
+keywords = ["laravel", "idempotency", "middleware", "http", "retries"]
+categories = ["web-programming::http-server"]
+include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md"]
+
+[lib]
+name = "laravel_idempotency"
+
+[features]
+default = ["minijinja"]
+## Registers the `idempotency_field()` function for MiniJinja views.
+minijinja = ["laravel/minijinja"]
+
+[dependencies]
+base64 = "0.23"
+bytes = "1"
+futures-channel = "0.3"
+hex = "0.4"
+http-body = "1"
+http-body-util = "0.1"
+laravel = { package = "laravel-rust", version = "0.3.0", default-features = false }
+# For `Identify`, which tells the middleware the logged-in user without knowing the user type. The
+# trait is hidden from Laravel's docs and may change in a minor release.
+laravel-http = { package = "laravel-rust-http", version = "0.3.0", default-features = false }
+# The framework's own multipart parser, at the release candidate it uses or a later 4.x.
+multer = "4.0.0-rc.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+tracing = "0.1"
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints.rust]
+missing_debug_implementations = "warn"
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cloned_instead_of_copied = "warn"
+format_collect = "warn"
+format_push_string = "warn"
+redundant_clone = "warn"

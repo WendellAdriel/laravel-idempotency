@@ -10,6 +10,8 @@ cd "$repo_root"
 PHP_VERSION=8.4
 GOVULNCHECK_VERSION=v1.9.0
 GOHAWK_VERSION=v0.8.1
+CARGO_DENY_VERSION=0.22.3
+CARGO_LLVM_COV_VERSION=v0.9.4
 arch="$(dpkg --print-architecture)"
 bin_dir=/usr/local/bin
 
@@ -111,6 +113,46 @@ prepare_go() {
   )
 }
 
+install_rust() {
+  if ! command -v rustup >/dev/null 2>&1 && [[ ! -x "$HOME/.cargo/bin/rustup" ]]; then
+    curl --proto '=https' --tlsv1.2 --fail --silent --show-error https://sh.rustup.rs |
+      sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+  fi
+  export PATH="$HOME/.cargo/bin:$PATH"
+  # rust/rust-toolchain.toml pins the toolchain and its components...
+  (cd rust && rustup toolchain install)
+}
+
+install_cargo_tool() {
+  local name="$1" version="$2" repo="$3" archive="$4"
+  if [[ "$("$name" --version 2>/dev/null || true)" == *"${version#v}"* ]]; then
+    echo "$name $version already installed"
+    return
+  fi
+  local tmp
+  tmp="$(mktemp -d)"
+  curl --fail --silent --show-error --location \
+    --output "$tmp/tool.tar.gz" "https://github.com/$repo/releases/download/$version/$archive"
+  tar -C "$tmp" -xzf "$tmp/tool.tar.gz"
+  install -m 0755 "$(find "$tmp" -type f -name "$name" | head -n 1)" "$HOME/.cargo/bin/$name"
+  rm -rf "$tmp"
+}
+
+prepare_rust() {
+  (
+    cd rust
+    cargo build --locked --all-targets
+  )
+}
+
+prepare_rust_demo() {
+  (
+    cd "$demos_root/rust"
+    [[ -f .env ]] || cp -- .env.example .env
+    cargo build
+  )
+}
+
 prepare_php_demo() {
   (
     cd "$demos_root/php"
@@ -144,10 +186,24 @@ if [[ -f go/go.mod ]]; then
   step "Go module" prepare_go
 fi
 
+if [[ -f rust/Cargo.toml ]]; then
+  rust_target="$(uname -m)"
+  step "Rust" install_rust
+  step "cargo-deny $CARGO_DENY_VERSION" install_cargo_tool cargo-deny "$CARGO_DENY_VERSION" EmbarkStudios/cargo-deny \
+    "cargo-deny-${CARGO_DENY_VERSION}-${rust_target}-unknown-linux-musl.tar.gz"
+  step "cargo-llvm-cov $CARGO_LLVM_COV_VERSION" install_cargo_tool cargo-llvm-cov "$CARGO_LLVM_COV_VERSION" \
+    taiki-e/cargo-llvm-cov "cargo-llvm-cov-${rust_target}-unknown-linux-gnu.tar.gz"
+  step "Rust crate" prepare_rust
+fi
+
 if [[ -f "$demos_root/php/artisan" ]]; then
   step "PHP demo" prepare_php_demo
 fi
 
 if [[ -f "$demos_root/go/go.mod" ]] && command -v go >/dev/null 2>&1; then
   step "Go demo" prepare_go_demo
+fi
+
+if [[ -f "$demos_root/rust/Cargo.toml" ]] && command -v cargo >/dev/null 2>&1; then
+  step "Rust demo" prepare_rust_demo
 fi
