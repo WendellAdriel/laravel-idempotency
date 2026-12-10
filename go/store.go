@@ -82,8 +82,11 @@ func payloadOf(r *web.Request, input string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		// Numbers stay as written, so integers past 2^53 don't collide.
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
 		var decoded any
-		if json.Unmarshal(raw, &decoded) != nil {
+		if decoder.Decode(&decoded) != nil {
 			return digest(string(raw)), nil
 		}
 		if fields, ok := decoded.(map[string]any); ok {
