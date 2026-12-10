@@ -132,6 +132,7 @@ func (m *Manager) remember(ctx context.Context, who owner, entry Entry) error {
 			if err != nil {
 				return err
 			}
+			entries = unexpired(ctx, entries)
 			entries[entry.storageKey] = entry
 
 			return saveEntries(ctx, who, entries)
@@ -166,42 +167,39 @@ func (m *Manager) owners(ctx context.Context) ([]owner, error) {
 	return owners, nil
 }
 
+// forgetWhere removes an owner's matching entries and their responses. It
+// deletes each response before dropping its entry, so a failed delete leaves
+// the entry listed for another try.
 func forgetWhere(ctx context.Context, who owner, match func(Entry) bool) (int, error) {
-	var removed []string
+	removed := 0
 	err := withLock(ctx, ownerLockPrefix+who.String(), func(ctx context.Context) error {
 		entries, err := loadEntries(ctx, who)
 		if err != nil {
 			return err
 		}
-		maps.DeleteFunc(entries, func(storageKey string, entry Entry) bool {
-			if match(entry) {
-				removed = append(removed, storageKey)
 
-				return true
+		store := cache.From(ctx)
+		var failed error
+		for storageKey, entry := range entries {
+			if !match(entry) {
+				continue
 			}
+			if failed = errors.Join(store.Forget(ctx, responseKey(storageKey)), store.ForceReleaseLock(ctx, lockKey(storageKey))); failed != nil {
+				break
+			}
+			delete(entries, storageKey)
+			removed++
+		}
+		if removed == 0 && len(entries) > 0 {
+			return failed
+		}
 
-			return false
-		})
-
-		return withLock(ctx, registryLock, func(ctx context.Context) error {
+		return errors.Join(failed, withLock(ctx, registryLock, func(ctx context.Context) error {
 			return saveEntries(ctx, who, entries)
-		})
+		}))
 	})
-	if err != nil {
-		return 0, err
-	}
 
-	store := cache.From(ctx)
-	for _, storageKey := range removed {
-		if err := store.Forget(ctx, responseKey(storageKey)); err != nil {
-			return 0, err
-		}
-		if err := store.ForceReleaseLock(ctx, lockKey(storageKey)); err != nil {
-			return 0, err
-		}
-	}
-
-	return len(removed), nil
+	return removed, err
 }
 
 func withLock(ctx context.Context, name string, fn func(ctx context.Context) error) error {
