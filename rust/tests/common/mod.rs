@@ -1,6 +1,8 @@
+use laravel::auth::{Authenticatable, Authenticate, RequestGuard};
 use laravel::cache;
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::{Json, StatusCode};
+use laravel::hash::PasswordHash;
+use laravel::http::{Json, Request, StatusCode};
 use laravel::testing::prelude::*;
 use laravel_idempotency::{Category, IdempotencyServiceProvider, Idempotent, Scope};
 use serde_json::{Value, json};
@@ -24,11 +26,44 @@ async fn fail() -> laravel::Result<()> {
     Err(laravel::abort(StatusCode::SERVICE_UNAVAILABLE))
 }
 
+/// A user the test guard finds by the `X-User` header.
+#[derive(Debug, Clone)]
+struct User(i64);
+
+impl Authenticatable for User {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.0
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+struct HeaderGuard;
+
+impl RequestGuard for HeaderGuard {
+    type User = User;
+
+    fn user(&self, request: &Request) -> impl Future<Output = laravel::Result<Option<User>>> + Send {
+        std::future::ready(Ok(request.header("x-user").and_then(|id| id.parse().ok()).map(User)))
+    }
+}
+
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(IdempotencyServiceProvider);
+        })
+        .with_services(|app| {
+            app.instance(HeaderGuard);
         })
         .with_routing(|routing, _| {
             routing.api(|route| {
@@ -53,6 +88,9 @@ pub fn configure() -> ApplicationBuilder {
                 route
                     .post("/failing", fail)
                     .middleware(Idempotent::new().dont_cache([Category::ServerError]));
+                route
+                    .post("/user-orders", create_order)
+                    .middleware((Authenticate::via::<HeaderGuard>(), Idempotent::new()));
                 route.post("/slow", create_slowly).middleware(Idempotent::new());
                 route.post("/failing-stored", fail).middleware(Idempotent::new());
             });

@@ -6,6 +6,7 @@ use common::{create, orders};
 use laravel::http::client::Attachment;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel_idempotency::Scope;
 use serde_json::json;
 
 #[laravel::test(app = create)]
@@ -262,4 +263,29 @@ async fn uploads_are_fingerprinted_by_their_contents(app: Application) {
         .assert_header("idempotency-replayed", "true");
 
     assert_eq!(orders().await, 1);
+}
+
+#[laravel::test(app = create)]
+async fn logged_in_users_share_keys_across_addresses_but_not_with_each_other(app: Application) {
+    let send = |user: &'static str, ip: [u8; 4]| {
+        app.post("/api/user-orders")
+            .with_ip(ip)
+            .header("X-User", user)
+            .header("Idempotency-Key", "shared")
+            .json(json!({}))
+    };
+
+    send("1", [10, 0, 0, 1]).await.assert_created();
+    send("1", [10, 0, 0, 2])
+        .await
+        .assert_header("idempotency-replayed", "true");
+    send("2", [10, 0, 0, 1])
+        .await
+        .assert_header_missing("idempotency-replayed");
+
+    assert_eq!(orders().await, 2);
+    let entries = laravel_idempotency::entries_for(Scope::User, "1")
+        .await
+        .expect("the index is readable");
+    assert_eq!(entries.len(), 1);
 }
