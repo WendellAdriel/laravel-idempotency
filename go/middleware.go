@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 )
 
@@ -61,7 +62,8 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 
-	cfg := m.resolve(From(r).Config())
+	manager := From(r)
+	cfg := m.resolve(manager.Config())
 	if err := cfg.validate(); err != nil {
 		return web.Fail(err)
 	}
@@ -124,6 +126,22 @@ func (m Idempotent) Handle(r *web.Request, next web.Next) *web.Response {
 		r.Report(err)
 
 		return res
+	}
+
+	now := date.Now(r)
+	err = manager.remember(r, who, Entry{
+		Scope:      who.scope,
+		Identifier: who.identifier,
+		Key:        clientKey,
+		Route:      routeOf(r),
+		Method:     r.Method,
+		Status:     statusOf(res),
+		CreatedAt:  now,
+		ExpiresAt:  now.Add(cfg.TTL),
+		storageKey: storageKey,
+	})
+	if err != nil {
+		r.Report(err)
 	}
 
 	return res
