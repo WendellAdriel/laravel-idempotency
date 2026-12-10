@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::{create, number, orders};
+use common::{create, orders};
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -213,4 +214,11 @@ fn keys_are_random_and_fields_carry_them() {
         laravel_idempotency::field(Some("a\"b")),
         r#"<input type="hidden" name="_idempotency_key" value="a&quot;b" autocomplete="off">"#
     );
+}
+
+/// Returns the number of the order a response describes.
+fn number(response: &TestResponse) -> i64 {
+    response.json()["number"]
+        .as_i64()
+        .expect("the handlers answer with an order number")
 }

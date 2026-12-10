@@ -25,6 +25,7 @@
 //! # }
 //! ```
 
+mod commands;
 mod config;
 mod index;
 mod middleware;

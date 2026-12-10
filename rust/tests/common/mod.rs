@@ -1,7 +1,6 @@
 use laravel::cache;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::{Json, StatusCode};
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_idempotency::{Category, IdempotencyServiceProvider, Idempotent, Scope};
 use serde_json::{Value, json};
@@ -62,13 +61,6 @@ pub fn configure() -> ApplicationBuilder {
 
 pub fn create() -> Application {
     configure().create()
-}
-
-/// Returns the number of the order a response describes.
-pub fn number(response: &TestResponse) -> i64 {
-    response.json()["number"]
-        .as_i64()
-        .expect("the handlers answer with an order number")
 }
 
 /// Returns how many times the handlers ran.
