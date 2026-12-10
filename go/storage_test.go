@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/cache"
@@ -81,5 +82,24 @@ func TestKeyReturnsDistinctKeys(t *testing.T) {
 
 	if len(first) != 52 || first == second {
 		t.Errorf("Key() = %q then %q, want two different 52-character keys", first, second)
+	}
+}
+
+func TestABusyIndexStillStoresTheResponse(t *testing.T) {
+	client, created := newApp(t, idempotency.Idempotent{})
+	lock := cache.From(client.Context()).Lock("idempotent-index-lock", time.Minute)
+	if acquired, err := lock.Acquire(client.Context()); !acquired || err != nil {
+		t.Fatalf("Acquire() = %v, %v, want true, nil", acquired, err)
+	}
+
+	storeOrder(client, "busy")
+	client.WithHeader("Idempotency-Key", "busy").
+		PostJSON("/api/orders", map[string]any{"item": "busy"}).
+		AssertCreated().
+		AssertHeader("Idempotency-Replayed", "true")
+
+	client.AssertNothingReported()
+	if got := created.Load(); got != 1 {
+		t.Errorf("the handler ran %d times, want 1", got)
 	}
 }
