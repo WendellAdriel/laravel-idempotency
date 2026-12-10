@@ -3,7 +3,19 @@ name: run-tests
 on:
   push:
     branches: [main]
+    paths: &php-paths
+      - src/**
+      - config/**
+      - resources/**
+      - tests/**
+      - composer.json
+      - phpunit.xml
+      - phpstan.neon
+      - pint.json
+      - rector.php
+      - .github/workflows/tests.yml
   pull_request:
+    paths: *php-paths
 
 jobs:
     test:
