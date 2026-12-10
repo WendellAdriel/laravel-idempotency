@@ -13,3 +13,6 @@
 /package.json       export-ignore
 /docs/.vitepress/dist export-ignore
 /art                export-ignore
+/.agents            export-ignore
+/go                 export-ignore
+/rust               export-ignore

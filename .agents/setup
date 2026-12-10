@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Installs the toolchains and quality tools each package in this monorepo pins, and their dependencies.
+# PHP lives at the root, Go in go/, and Rust in rust/. Local demo apps in ../demos are prepared when present.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+demos_root="$(dirname "$repo_root")/demos"
+cd "$repo_root"
+
+PHP_VERSION=8.4
+GOVULNCHECK_VERSION=v1.9.0
+GOHAWK_VERSION=v0.8.1
+arch="$(dpkg --print-architecture)"
+bin_dir=/usr/local/bin
+
+step() {
+  local name="$1"
+  shift
+  local start=$SECONDS
+  echo "==> $name"
+  "$@"
+  echo "<== $name ($((SECONDS - start))s)"
+}
+
+install_php() {
+  local packages=(cli xml mbstring curl zip sqlite3 intl)
+  local missing=()
+  for package in "${packages[@]}"; do
+    dpkg -s "php${PHP_VERSION}-${package}" >/dev/null 2>&1 || missing+=("php${PHP_VERSION}-${package}")
+  done
+  dpkg -s unzip >/dev/null 2>&1 || missing+=(unzip)
+  if ((${#missing[@]} == 0)); then
+    echo "php $PHP_VERSION already installed"
+    return
+  fi
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+}
+
+install_composer() {
+  if command -v composer >/dev/null 2>&1; then
+    echo "composer already installed"
+    return
+  fi
+  local tmp
+  tmp="$(mktemp -d)"
+  curl --fail --silent --show-error --location --compressed \
+    --output "$tmp/composer.phar" https://getcomposer.org/download/latest-stable/composer.phar
+  sudo install -m 0755 "$tmp/composer.phar" "$bin_dir/composer"
+  rm -rf "$tmp"
+}
+
+install_go() {
+  local go_version root=/usr/local/go
+  go_version="$(awk '$1 == "go" { print $2; exit }' go/go.mod)"
+  [[ "$go_version" == *.*.* ]] || go_version="$go_version.0"
+  if [[ "$("$root/bin/go" env GOVERSION 2>/dev/null || true)" == "go$go_version" ]]; then
+    echo "go $go_version already installed"
+  else
+    local tmp
+    tmp="$(mktemp -d)"
+    curl --fail --silent --show-error --location --compressed \
+      --output "$tmp/go.tar.gz" "https://go.dev/dl/go${go_version}.linux-${arch}.tar.gz"
+    sudo rm -rf "$root"
+    sudo tar -C /usr/local -xzf "$tmp/go.tar.gz"
+    rm -rf "$tmp"
+  fi
+  sudo ln -sf "$root/bin/go" "$root/bin/gofmt" "$bin_dir/"
+}
+
+install_golangci_lint() {
+  local lint_version
+  lint_version="$(cat go/.golangci-lint-version)"
+  if [[ "$(golangci-lint version --short 2>/dev/null || true)" == "$lint_version" ]]; then
+    echo "golangci-lint $lint_version already installed"
+    return
+  fi
+  local tmp archive base
+  tmp="$(mktemp -d)"
+  archive="golangci-lint-${lint_version}-linux-${arch}.tar.gz"
+  base="https://github.com/golangci/golangci-lint/releases/download/v${lint_version}"
+  (
+    cd "$tmp"
+    curl --fail --silent --show-error --location --compressed --output "$archive" "$base/$archive"
+    curl --fail --silent --show-error --location --compressed --output checksums.txt \
+      "$base/golangci-lint-${lint_version}-checksums.txt"
+    grep "  $archive$" checksums.txt | sha256sum --check --strict
+    tar -xzf "$archive"
+  )
+  sudo install -m 0755 "$tmp/golangci-lint-${lint_version}-linux-${arch}/golangci-lint" "$bin_dir/golangci-lint"
+  rm -rf "$tmp"
+}
+
+install_go_tool() {
+  local name="$1" module="$2" version="$3"
+  local gobin
+  gobin="$(go env GOPATH)/bin"
+  if [[ -x "$gobin/$name" ]] && go version -m "$gobin/$name" | grep -q "^[[:space:]]*mod[[:space:]].*[[:space:]]${version}[[:space:]]"; then
+    echo "$name $version already installed"
+  else
+    GOBIN="$gobin" go install "$module@$version"
+  fi
+  sudo ln -sf "$gobin/$name" "$bin_dir/$name"
+}
+
+prepare_go() {
+  (
+    cd go
+    go mod download
+    go build ./...
+  )
+}
+
+prepare_php_demo() {
+  (
+    cd "$demos_root/php"
+    composer install --no-interaction --no-progress --quiet
+    if [[ ! -f .env ]]; then
+      cp -- .env.example .env
+      php artisan key:generate --no-interaction --quiet
+    fi
+  )
+}
+
+prepare_go_demo() {
+  (
+    cd "$demos_root/go"
+    [[ -f .env ]] || cp -- .env.example .env
+    go mod download
+    go build ./...
+  )
+}
+
+step "PHP $PHP_VERSION" install_php
+step "Composer" install_composer
+step "Composer dependencies" composer install --no-interaction --no-progress --quiet
+step "Docs dependencies" npm install --no-audit --no-fund --silent
+
+if [[ -f go/go.mod ]]; then
+  step "Go" install_go
+  step "golangci-lint" install_golangci_lint
+  step "govulncheck $GOVULNCHECK_VERSION" install_go_tool govulncheck golang.org/x/vuln/cmd/govulncheck "$GOVULNCHECK_VERSION"
+  step "gohawk $GOHAWK_VERSION" install_go_tool gohawk github.com/kojah/gohawk "$GOHAWK_VERSION"
+  step "Go module" prepare_go
+fi
+
+if [[ -f "$demos_root/php/artisan" ]]; then
+  step "PHP demo" prepare_php_demo
+fi
+
+if [[ -f "$demos_root/go/go.mod" ]] && command -v go >/dev/null 2>&1; then
+  step "Go demo" prepare_go_demo
+fi
