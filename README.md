@@ -1,7 +1,7 @@
 <div align="center">
-    <img src="https://github.com/wendelladriel/laravel-idempotency/raw/main/docs/public/icon.png" alt="Laravel Idempotency" height="160"/>
+    <img src="https://github.com/wendelladriel/laravel-idempotency/raw/main/docs/public/icon.png" alt="Idempotency for Laravel PHP" height="160"/>
     <p>
-        <h1>Laravel Idempotency</h1>
+        <h1>Idempotency for Laravel PHP</h1>
         HTTP idempotency middleware for Laravel applications
     </p>
 </div>
@@ -132,7 +132,7 @@ Please see [CHANGELOG](https://laravel-idempotency.wendelladriel.com/getting-sta
 
 ## Contributing
 
-Thank you for considering contributing to Laravel Idempotency! You can read the contribution guide [here](CONTRIBUTING.md).
+Thank you for considering contributing to Idempotency for Laravel PHP! You can read the contribution guide [here](CONTRIBUTING.md).
 
 ## Security Vulnerabilities
 
@@ -145,4 +145,4 @@ Please review [our security policy](.github/SECURITY.md) on how to report securi
 
 ## License
 
-Laravel Idempotency is open-sourced software licensed under the [MIT license](LICENSE).
+Idempotency for Laravel PHP is open-sourced software licensed under the [MIT license](LICENSE).

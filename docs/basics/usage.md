@@ -87,7 +87,7 @@ The `cacheStatuses` option controls which response categories are stored. Catego
 
 ## Middleware alias
 
-Laravel Idempotency registers `idempotent` as a route middleware alias:
+Idempotency for Laravel PHP registers `idempotent` as a route middleware alias:
 
 ```php
 Route::post('/orders', StoreOrderController::class)->middleware('idempotent');

@@ -2,12 +2,12 @@
 layout: home
 
 hero:
-  name: Laravel Idempotency
+  name: Idempotency for Laravel PHP
   text: Retry safely. Run once.
   tagline: HTTP idempotency middleware for Laravel. Send the same request twice with the same key, and your route runs once while the client gets the original response back.
   image:
     src: /hero.webp
-    alt: Laravel Idempotency
+    alt: Idempotency for Laravel PHP
   actions:
     - theme: brand
       text: Get started

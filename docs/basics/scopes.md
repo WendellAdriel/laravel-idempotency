@@ -10,7 +10,7 @@
 
 Scopes control how client-provided idempotency keys are segmented. The same key may be valid for different users or clients depending on the configured scope.
 
-Laravel Idempotency supports three scopes:
+Idempotency for Laravel PHP supports three scopes:
 
 | Scope | Behavior |
 | --- | --- |
