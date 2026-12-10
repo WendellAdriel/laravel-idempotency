@@ -17,6 +17,33 @@ export interface Framework {
   sidebar: DefaultTheme.SidebarItem[]
 }
 
+/** Every framework's docs share one page structure under their own prefix. */
+function sidebar(key: string): DefaultTheme.SidebarItem[] {
+  return [
+    { text: 'Overview', link: `/${key}/overview` },
+    {
+      text: 'Getting Started',
+      items: [
+        { text: 'Installation', link: `/${key}/getting-started/installation` },
+        { text: 'Configuration', link: `/${key}/getting-started/configuration` },
+        { text: 'Changelog', link: `/${key}/getting-started/changelog` },
+      ],
+    },
+    {
+      text: 'The Basics',
+      items: [
+        { text: 'Usage', link: `/${key}/basics/usage` },
+        { text: 'Scopes', link: `/${key}/basics/scopes` },
+        { text: 'Generating Keys', link: `/${key}/basics/generating-keys` },
+      ],
+    },
+    {
+      text: 'Operations',
+      items: [{ text: 'Maintenance Commands', link: `/${key}/operations/maintenance-commands` }],
+    },
+  ]
+}
+
 const frameworks: Framework[] = [
   {
     key: 'php',
@@ -24,29 +51,23 @@ const frameworks: Framework[] = [
     package: 'wendelladriel/laravel-idempotency',
     install: 'composer require wendelladriel/laravel-idempotency',
     summary: 'Middleware and a controller attribute, backed by any cache store with atomic locks.',
-    sidebar: [
-      { text: 'Overview', link: '/php/overview' },
-      {
-        text: 'Getting Started',
-        items: [
-          { text: 'Installation', link: '/php/getting-started/installation' },
-          { text: 'Configuration', link: '/php/getting-started/configuration' },
-          { text: 'Changelog', link: '/php/getting-started/changelog' },
-        ],
-      },
-      {
-        text: 'The Basics',
-        items: [
-          { text: 'Usage', link: '/php/basics/usage' },
-          { text: 'Scopes', link: '/php/basics/scopes' },
-          { text: 'Generating Keys', link: '/php/basics/generating-keys' },
-        ],
-      },
-      {
-        text: 'Operations',
-        items: [{ text: 'Maintenance Commands', link: '/php/operations/maintenance-commands' }],
-      },
-    ],
+    sidebar: sidebar('php'),
+  },
+  {
+    key: 'go',
+    name: 'Laravel Go',
+    package: 'github.com/WendellAdriel/laravel-idempotency/go',
+    install: 'go get github.com/WendellAdriel/laravel-idempotency/go',
+    summary: 'A package and an Idempotent middleware struct, with per-route options as fields.',
+    sidebar: sidebar('go'),
+  },
+  {
+    key: 'rust',
+    name: 'Laravel Rust',
+    package: 'laravel-rust-idempotency',
+    install: 'cargo add laravel-rust-idempotency',
+    summary: 'A service provider and an Idempotent middleware builder, with a typed config section.',
+    sidebar: sidebar('rust'),
   },
 ]
 

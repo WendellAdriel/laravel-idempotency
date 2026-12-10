@@ -12,6 +12,12 @@ hero:
     - theme: brand
       text: Laravel PHP
       link: /php/overview
+    - theme: brand
+      text: Laravel Go
+      link: /go/overview
+    - theme: brand
+      text: Laravel Rust
+      link: /rust/overview
 
 features:
   - title: One middleware per route
