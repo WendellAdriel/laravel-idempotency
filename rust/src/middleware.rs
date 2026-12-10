@@ -4,11 +4,12 @@ use laravel::time::ExactDuration;
 use laravel_http::http::identity::Identify;
 use serde_json::{Map, Value};
 
+use crate::index::{self, Entry};
 use crate::store::{self, StoredResponse};
 use crate::{Category, IdempotencyConfig, Scope};
 
-const RESPONSE_PREFIX: &str = "idempotent-response:";
-const LOCK_PREFIX: &str = "idempotent-lock:";
+pub(crate) const RESPONSE_PREFIX: &str = "idempotent-response:";
+pub(crate) const LOCK_PREFIX: &str = "idempotent-lock:";
 
 /// Stores the first response for each idempotency key and replays it for every retry with the
 /// same key. It only acts on `POST`, `PUT`, and `PATCH` requests. Each setting a route leaves
@@ -184,12 +185,19 @@ impl Middleware for Idempotent {
             return result;
         }
 
+        let pending = Pending {
+            owner,
+            storage_key,
+            client_key,
+            route: store::route_of(&request),
+            method: request.method().to_string(),
+        };
         let response = next.run(request).await;
 
         // A client that disconnects drops this future, but its retry still needs the response,
         // so storing it runs in a task of its own.
         laravel::task::spawn(async move {
-            let stored = remember(response, fingerprint, &storage_key, &config).await;
+            let stored = remember(response, fingerprint, pending, &config).await;
             release(&lock).await;
             stored
         })
@@ -197,12 +205,22 @@ impl Middleware for Idempotent {
     }
 }
 
-/// Stores the response for replay when its category is cached and its body is in memory, and
-/// returns the response to send.
+/// What the index records about a request once its response is stored.
+struct Pending {
+    owner: Owner,
+    storage_key: String,
+    client_key: String,
+    route: String,
+    method: String,
+}
+
+/// Stores the response for replay when its category is cached and its body is in memory, indexes
+/// it, and returns the response to send. Failing to store only costs the replay, so errors are
+/// reported rather than returned.
 async fn remember(
     response: Response,
     fingerprint: String,
-    storage_key: &str,
+    pending: Pending,
     config: &IdempotencyConfig,
 ) -> laravel::Result<Response> {
     if config.dont_cache.contains(&Category::of(response.status())) {
@@ -210,9 +228,32 @@ async fn remember(
     }
 
     let (response, stored) = StoredResponse::capture(response, fingerprint).await?;
-    if let Some(stored) = stored
-        && let Err(error) = cache::put(&format!("{RESPONSE_PREFIX}{storage_key}"), &stored, *config.ttl).await
+    let Some(stored) = stored else {
+        return Ok(response);
+    };
+    if let Err(error) = cache::put(
+        &format!("{RESPONSE_PREFIX}{}", pending.storage_key),
+        &stored,
+        *config.ttl,
+    )
+    .await
     {
+        laravel::report(error);
+        return Ok(response);
+    }
+
+    let now = laravel::now().timestamp();
+    let entry = Entry {
+        scope: pending.owner.scope,
+        identifier: pending.owner.identifier.clone(),
+        key: pending.client_key,
+        route: pending.route,
+        method: pending.method,
+        status: stored.status,
+        created_at: now,
+        expires_at: now.checked_add(*config.ttl)?,
+    };
+    if let Err(error) = index::remember(&pending.owner, pending.storage_key, entry).await {
         laravel::report(error);
     }
 
@@ -274,6 +315,22 @@ pub(crate) struct Owner {
 }
 
 impl Owner {
+    pub(crate) fn new(scope: Scope, identifier: &str) -> Self {
+        let identifier = (scope != Scope::Global).then(|| identifier.to_owned());
+
+        Self { scope, identifier }
+    }
+
+    /// Reads an owner back from its [`Display`](std::fmt::Display) form.
+    pub(crate) fn parse(name: &str) -> Option<Self> {
+        if name == Scope::Global.as_str() {
+            return Some(Self::new(Scope::Global, ""));
+        }
+        let (scope, identifier) = name.split_once(':')?;
+
+        Some(Self::new(scope.parse().ok()?, identifier))
+    }
+
     async fn of(request: &Request, scope: Scope) -> laravel::Result<Self> {
         if scope == Scope::Global {
             return Ok(Self {
@@ -284,10 +341,7 @@ impl Owner {
         if scope == Scope::User {
             let identify = laravel::resolve::<dyn Identify>().await?;
             if let Some(user) = identify.user_key(request).await? {
-                return Ok(Self {
-                    scope,
-                    identifier: Some(user),
-                });
+                return Ok(Self::new(scope, &user_id(&user)));
             }
         }
 
@@ -304,5 +358,20 @@ impl std::fmt::Display for Owner {
             Some(identifier) => write!(f, "{}:{identifier}", self.scope),
             None => f.write_str(self.scope.as_str()),
         }
+    }
+}
+
+/// The user's ID from a key such as `app::models::User:42`, so commands can name the user by ID
+/// alone. A string ID loses its JSON quotes.
+fn user_id(user_key: &str) -> String {
+    let bytes = user_key.as_bytes();
+    let separator = (0..bytes.len()).find(|&index| {
+        bytes[index] == b':' && bytes.get(index + 1) != Some(&b':') && (index == 0 || bytes[index - 1] != b':')
+    });
+    let id = separator.map_or(user_key, |index| &user_key[index + 1..]);
+
+    match serde_json::from_str::<Value>(id) {
+        Ok(Value::String(id)) => id,
+        _ => id.to_owned(),
     }
 }

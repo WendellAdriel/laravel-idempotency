@@ -26,11 +26,13 @@
 //! ```
 
 mod config;
+mod index;
 mod middleware;
 mod provider;
 mod store;
 
 pub use self::config::{Category, IdempotencyConfig, InvalidScope, Scope};
+pub use self::index::{Entry, entries, entries_for, flush, forget, forget_key};
 pub use self::middleware::Idempotent;
 pub use self::provider::IdempotencyServiceProvider;
 
