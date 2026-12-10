@@ -307,6 +307,11 @@
     align-items: center;
   }
 
+  /* Without a sidebar the title is only as wide as its text, so the picker needs its own gap. */
+  .VPNavBar:not(.has-sidebar) .fw-picker-nav {
+    margin-left: 32px;
+  }
+
   .fw-picker-sidebar {
     display: none;
   }
