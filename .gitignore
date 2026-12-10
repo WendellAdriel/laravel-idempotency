@@ -15,3 +15,4 @@ composer.lock
 .idea
 /.vagrant
 /.phpstorm.*
+go/coverage.out
