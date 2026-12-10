@@ -15,6 +15,16 @@
     <a href="https://packagist.org/packages/wendelladriel/laravel-idempotency"><img src="https://img.shields.io/packagist/dt/wendelladriel/laravel-idempotency.svg?style=flat-square" alt="Total Downloads"></a>
 </p>
 
+## Other frameworks
+
+This repository also holds the same middleware for Laravel Go and Laravel Rust:
+
+| Framework | Package | Docs |
+| --- | --- | --- |
+| Laravel PHP | `wendelladriel/laravel-idempotency` | [PHP docs](https://laravel-idempotency.wendelladriel.com/php/overview) |
+| Laravel Go | [`github.com/WendellAdriel/laravel-idempotency/go`](go) | [Go docs](https://laravel-idempotency.wendelladriel.com/go/overview) |
+| Laravel Rust | [`laravel-rust-idempotency`](rust) | [Rust docs](https://laravel-idempotency.wendelladriel.com/rust/overview) |
+
 ## Installation
 
 You can install the package via composer:
@@ -124,11 +134,11 @@ php artisan idempotency:list
 php artisan idempotency:forget --key=checkout-1 --force
 ```
 
-Access the full documentation [here](https://laravel-idempotency.wendelladriel.com).
+Access the full documentation [here](https://laravel-idempotency.wendelladriel.com/php/overview).
 
 ## Changelog
 
-Please see [CHANGELOG](https://laravel-idempotency.wendelladriel.com/getting-started/changelog) for more information on what has changed recently.
+Please see [CHANGELOG](https://laravel-idempotency.wendelladriel.com/php/getting-started/changelog) for more information on what has changed recently.
 
 ## Contributing
 

@@ -4,23 +4,27 @@ on:
   push:
     branches:
       - main
-    paths:
+    paths: &docs-paths
       - docs/**
       - package.json
       - .github/workflows/docs.yml
+  pull_request:
+    paths: *docs-paths
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'push' && 'pages' || format('docs-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # configure-pages reads the Pages site on push.
+      pages: read
 
     steps:
       - name: Checkout code
@@ -35,6 +39,7 @@ jobs:
         run: npm install
 
       - name: Configure Pages
+        if: github.event_name == 'push'
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
@@ -44,13 +49,18 @@ jobs:
         run: npm run docs:build
 
       - name: Upload Pages artifact
+        if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/.vitepress/dist
 
   deploy:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
 
     environment:
       name: github-pages
