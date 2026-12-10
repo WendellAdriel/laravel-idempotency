@@ -9,7 +9,7 @@ cd "$repo_root"
 
 PHP_VERSION=8.4
 GOVULNCHECK_VERSION=v1.9.0
-GOHAWK_VERSION=v0.7.2
+GOHAWK_VERSION=v0.8.1
 arch="$(dpkg --print-architecture)"
 bin_dir=/usr/local/bin
 
