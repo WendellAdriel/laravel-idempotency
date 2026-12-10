@@ -6,8 +6,8 @@ use laravel::http::StatusCode;
 use laravel::time::ExactDuration;
 use serde::{Deserialize, Serialize};
 
-/// The package's settings, read from the `IDEMPOTENCY_*` environment variables. The
-/// middleware uses them for every setting a route leaves unset.
+/// The package's settings, read from the `IDEMPOTENCY_*` environment variables. [`Idempotent`]
+/// uses them for every setting a route leaves unset.
 ///
 /// An application changes them in `src/app.rs`, after the environment is read:
 ///
@@ -19,6 +19,8 @@ use serde::{Deserialize, Serialize};
 ///     config.section_mut::<IdempotencyConfig>().dont_cache = vec![Category::ServerError];
 /// });
 /// ```
+///
+/// [`Idempotent`]: crate::Idempotent
 #[derive(Debug, Clone, Section)]
 #[non_exhaustive]
 pub struct IdempotencyConfig {
@@ -39,7 +41,7 @@ pub struct IdempotencyConfig {
     pub header: String,
 
     /// The form, JSON, or query field read when the header is missing, such as the field that
-    /// the form field helper renders.
+    /// [`field`](crate::field) renders.
     #[env("IDEMPOTENCY_INPUT", default = "_idempotency_key")]
     pub input: String,
 
