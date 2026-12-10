@@ -86,7 +86,7 @@ func payloadOf(r *web.Request, input string) (string, error) {
 		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
 		var decoded any
-		if decoder.Decode(&decoded) != nil {
+		if decoder.Decode(&decoded) != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 			return digest(string(raw)), nil
 		}
 		if fields, ok := decoded.(map[string]any); ok {

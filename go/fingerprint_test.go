@@ -63,3 +63,15 @@ func TestHandlersStillReadTheirInput(t *testing.T) {
 		t.Errorf("handlers read %v, want [book pen]", got)
 	}
 }
+
+func TestJSONWithTrailingValuesKeepsItsOwnFingerprint(t *testing.T) {
+	client, created := newApp(t, idempotency.Idempotent{})
+	keyed := client.WithHeader("Idempotency-Key", "trailing")
+
+	keyed.PostBody("/api/orders", "application/json", []byte(`{"amount":1}`)).AssertCreated()
+	keyed.PostBody("/api/orders", "application/json", []byte(`{"amount":1}{"amount":2}`)).AssertUnprocessable()
+
+	if got := created.Load(); got != 1 {
+		t.Errorf("the handler ran %d times, want 1", got)
+	}
+}
