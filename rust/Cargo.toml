@@ -29,7 +29,9 @@ hex = "0.4"
 http-body = "1"
 http-body-util = "0.1"
 laravel = { package = "laravel-rust", version = "0.3.0", default-features = false }
-laravel-http = { package = "laravel-rust-http", version = "=0.3.0", default-features = false }
+# For `Identify`, which tells the middleware the logged-in user without knowing the user type. The
+# trait is hidden from Laravel's docs and may change in a minor release.
+laravel-http = { package = "laravel-rust-http", version = "0.3.0", default-features = false }
 # The framework's own multipart parser, pinned to the same release candidate.
 multer = "=4.0.0-rc.1"
 serde = { version = "1", features = ["derive"] }
