@@ -99,6 +99,7 @@ func (m *Manager) Register(app *laravel.Registrar) error {
 	}
 
 	app.Services(m)
+	app.Commands(&listCommand{}, &forgetCommand{})
 	app.ViewFuncs(func(context.Context) template.FuncMap {
 		return template.FuncMap{"idempotencyField": m.Field}
 	})
