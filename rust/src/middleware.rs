@@ -33,8 +33,8 @@ pub(crate) const LOCK_PREFIX: &str = "idempotent-lock:";
 /// while the first request still runs gets a `409` with a `Retry-After` header. Replayed
 /// responses carry `Idempotency-Replayed: true`.
 ///
-/// Only responses whose body is in memory are stored. Streams and files run again on every
-/// retry, as does any response other than a `1xx`, `204`, or `3xx` that has no body.
+/// Only responses whose body is in memory are stored, so streams and files run again on every
+/// retry.
 ///
 /// The middleware locks each key through the default cache store, so servers that share keys must
 /// share a store, such as `database` or `redis`.
