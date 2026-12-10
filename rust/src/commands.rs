@@ -18,16 +18,13 @@ pub async fn list(
     #[arg(long)]
     id: Option<String>,
     /// Show at most this many rows.
-    #[arg(long, default_value_t = 50)]
-    limit: usize,
+    #[arg(long, default_value_t = 50, allow_negative_numbers = true)]
+    limit: i64,
     console: &mut Console,
 ) -> laravel::Result<u8> {
+    let id = id.filter(|id| !id.is_empty());
     let mut entries = match (scope, &id) {
-        (None, Some(_)) => {
-            console.error("Pass --scope with --id.");
-            return Ok(USAGE);
-        }
-        (None, None) => index::entries().await?,
+        (None, _) => index::entries().await?,
         (Some(scope), Some(id)) => index::entries_for(scope, id).await?,
         (Some(Scope::Global), None) => index::entries_for(Scope::Global, "").await?,
         (Some(scope), None) => {
@@ -40,10 +37,10 @@ pub async fn list(
         console.line("No idempotent entries cached.");
         return Ok(0);
     }
-    if limit == 0 {
+    let Some(limit) = usize::try_from(limit).ok().filter(|&limit| limit > 0) else {
         console.line("Nothing to display.");
         return Ok(0);
-    }
+    };
 
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
     let total = entries.len();
@@ -88,6 +85,7 @@ pub async fn forget(
     force: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
+    let (id, key) = (id.filter(|id| !id.is_empty()), key.filter(|key| !key.is_empty()));
     let removed = match (all, scope, key) {
         (false, None, Some(key)) => index::forget_key(&key).await?,
         (false, Some(Scope::Global), None) => index::forget(Scope::Global, "").await?,

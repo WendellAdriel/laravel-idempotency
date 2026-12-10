@@ -40,6 +40,14 @@ async fn list_shows_the_stored_responses(app: Application) {
     app.command("idempotency:list --limit=0")
         .await
         .assert_output_contains("Nothing to display.");
+    app.command("idempotency:list --limit=-1")
+        .await
+        .assert_successful()
+        .assert_output_contains("Nothing to display.");
+    app.command("idempotency:list --id=10.0.0.2")
+        .await
+        .assert_successful()
+        .assert_output_contains("Showing 2 of 2 entries.");
     app.command("idempotency:list --scope=user")
         .await
         .assert_output_contains("No idempotent entries cached.");
@@ -131,6 +139,14 @@ async fn forget_needs_exactly_one_mode(app: Application) {
         .await
         .assert_exit_code(2)
         .assert_error_output_contains("--id");
+    app.command("idempotency:forget --scope=ip --id=")
+        .await
+        .assert_exit_code(2)
+        .assert_error_output_contains("--id");
+    app.command("idempotency:forget --key=")
+        .await
+        .assert_exit_code(2)
+        .assert_error_output_contains("--all, --scope, or --key");
     app.command("idempotency:forget --all")
         .expects_confirmation("Remove every stored idempotent response?", false)
         .await
