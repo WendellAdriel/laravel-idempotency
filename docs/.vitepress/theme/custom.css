@@ -290,3 +290,24 @@
     font-size: 36px;
   }
 }
+
+/* Framework picker: in the nav bar on wide screens, at the top of the sidebar on narrow ones. */
+.fw-picker-nav {
+  display: none;
+  margin-right: 16px;
+}
+
+.fw-picker-sidebar {
+  padding: 24px 0 8px;
+}
+
+@media (min-width: 960px) {
+  .fw-picker-nav {
+    display: flex;
+    align-items: center;
+  }
+
+  .fw-picker-sidebar {
+    display: none;
+  }
+}
