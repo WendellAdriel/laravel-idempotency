@@ -95,7 +95,7 @@ route.Post("/payments", payments.Store).Middleware(idempotency.Idempotent{
 idempotency.Idempotent{DontCache: []idempotency.Category{}}
 ```
 
-The middleware validates the merged settings on every request. A route with an invalid header or a TTL under one second answers with a server error instead of running the handler.
+The middleware validates the merged settings on every request. A route with a TTL or lock timeout under one second, or with an unknown scope or category, answers with a server error instead of running the handler.
 
 ## Client behavior
 

@@ -115,7 +115,7 @@ config.section_mut::<IdempotencyConfig>().dont_cache = vec![Category::ClientErro
 
 There is no environment variable for `dont_cache`. Set it in code, or per route with `Idempotent::dont_cache`.
 
-The middleware only stores responses whose body is in memory. Streams and files run again on every retry and carry no `Idempotency-Replayed` header, whatever their category. So does any response without a body, except a `1xx`, `204`, or `3xx` response. Do not rely on the middleware to prevent repeated side effects on endpoints that return these responses.
+The middleware only stores responses whose body is in memory. Streams and files run again on every retry and carry no `Idempotency-Replayed` header, whatever their category. Do not rely on the middleware to prevent repeated side effects on endpoints that return these responses.
 
 ## Lock timeout
 
