@@ -38,9 +38,14 @@ func (l *listCommand) Run(ctx context.Context, c *console.Console) error {
 
 		return nil
 	}
+	if l.limit <= 0 {
+		c.Line("Nothing to display.")
+
+		return nil
+	}
 
 	slices.SortFunc(entries, func(a, b Entry) int { return b.CreatedAt.Compare(a.CreatedAt) })
-	shown := entries[:min(max(l.limit, 0), len(entries))]
+	shown := entries[:min(l.limit, len(entries))]
 	now := date.Now(ctx)
 	rows := make([][]string, 0, len(shown))
 	for _, entry := range shown {

@@ -32,6 +32,7 @@ func TestListShowsTheStoredResponses(t *testing.T) {
 		AssertOutputContains("second").
 		AssertOutputMissing("first").
 		AssertOutputContains("Showing 1 of 2 entries.")
+	client.Command("idempotency:list --limit=0").AssertOutputContains("Nothing to display.")
 	client.Command("idempotency:list --scope=user").AssertOutputContains("No idempotent entries cached.")
 	client.Command("idempotency:list --scope=team").AssertExitCode(2)
 }
@@ -84,7 +85,7 @@ func TestForgetKeepsOtherOwnersResponses(t *testing.T) {
 	storeOrder(client.WithIP("10.0.0.1"), "order")
 
 	if got := created.Load(); got != 3 {
-		t.Errorf("the handler ran %d times, want 2", got)
+		t.Errorf("the handler ran %d times, want 3", got)
 	}
 }
 
