@@ -1,7 +1,7 @@
 ---
 name: idempotency
 description: >
-  Install, configure, and apply the Laravel Idempotency package in Laravel
+  Install, configure, and apply the Idempotency for Laravel PHP package in Laravel
   applications when you need retry-safe POST, PUT, or PATCH endpoints.
 ---
 

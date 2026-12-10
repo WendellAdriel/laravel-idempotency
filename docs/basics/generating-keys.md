@@ -24,4 +24,4 @@ This returns a random 64-character string.
 
 Most HTTP clients should generate and persist a key before sending the first request. If the request times out or the client is unsure whether the server completed the operation, it should retry with the same key and the same request payload.
 
-Do not generate a new key for each retry attempt. A new key tells Laravel Idempotency that this is a different operation.
+Do not generate a new key for each retry attempt. A new key tells Idempotency for Laravel PHP that this is a different operation.

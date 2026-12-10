@@ -4,7 +4,7 @@ const configuredBase = process.env.VITEPRESS_BASE ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 
 export default defineConfig({
-  title: 'Laravel Idempotency',
+  title: 'Idempotency for Laravel PHP',
   description: 'HTTP idempotency middleware for Laravel applications',
   base,
   head: [
@@ -16,11 +16,11 @@ export default defineConfig({
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Space+Mono:wght@400;700&display=swap' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Laravel Idempotency' }],
+    ['meta', { property: 'og:title', content: 'Idempotency for Laravel PHP' }],
     ['meta', { property: 'og:description', content: 'HTTP idempotency middleware for Laravel applications' }],
     ['meta', { property: 'og:image', content: 'https://laravel-idempotency.wendelladriel.com/banner.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:title', content: 'Laravel Idempotency' }],
+    ['meta', { name: 'twitter:title', content: 'Idempotency for Laravel PHP' }],
     ['meta', { name: 'twitter:description', content: 'HTTP idempotency middleware for Laravel applications' }],
     ['meta', { name: 'twitter:image', content: 'https://laravel-idempotency.wendelladriel.com/banner.png' }],
   ],

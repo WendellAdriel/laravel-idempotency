@@ -1,17 +1,17 @@
 # Installation
 
 - [Requirements](#requirements)
-- [Installing Laravel Idempotency](#installing-laravel-idempotency)
+- [Installing Idempotency for Laravel PHP](#installing-idempotency-for-laravel-php)
 - [Publishing package files](#publishing-package-files)
 - [Next steps](#next-steps)
 
 ## Requirements
 
-Laravel Idempotency requires PHP 8.3 or higher and supports Laravel 13.
+Idempotency for Laravel PHP requires PHP 8.3 or higher and supports Laravel 13.
 
-## Installing Laravel Idempotency
+## Installing Idempotency for Laravel PHP
 
-You may install Laravel Idempotency into a Laravel application with Composer:
+You may install Idempotency for Laravel PHP into a Laravel application with Composer:
 
 ```shell
 composer require wendelladriel/laravel-idempotency
@@ -21,7 +21,7 @@ Laravel discovers the package service provider automatically. The service provid
 
 ## Publishing package files
 
-You may publish all Laravel Idempotency resources with the package's umbrella tag:
+You may publish all Idempotency for Laravel PHP resources with the package's umbrella tag:
 
 ```shell
 php artisan vendor:publish --tag="idempotency"

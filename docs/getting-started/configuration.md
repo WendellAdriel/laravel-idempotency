@@ -12,7 +12,7 @@
 
 ## Introduction
 
-Laravel Idempotency stores its application-level options in `config/idempotency.php`. You may publish this file with the `idempotency-config` tag:
+Idempotency for Laravel PHP stores its application-level options in `config/idempotency.php`. You may publish this file with the `idempotency-config` tag:
 
 ```shell
 php artisan vendor:publish --tag="idempotency-config"
