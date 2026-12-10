@@ -11,13 +11,13 @@ hero:
   actions:
     - theme: brand
       text: Get started
-      link: /getting-started/installation
+      link: /php/getting-started/installation
     - theme: alt
       text: Overview
-      link: /overview
+      link: /php/overview
     - theme: alt
       text: Usage
-      link: /basics/usage
+      link: /php/basics/usage
 
 features:
   - title: Middleware or attribute
