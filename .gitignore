@@ -16,3 +16,5 @@ composer.lock
 /.vagrant
 /.phpstorm.*
 go/coverage.out
+rust/target/
+rust/lcov.info
