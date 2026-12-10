@@ -110,6 +110,15 @@ export default defineConfig({
     sidebar: Object.fromEntries(frameworks.map((framework) => [`/${framework.key}/`, framework.sidebar])),
     search: {
       provider: 'local',
+      options: {
+        // Every framework has a "Usage" page, so results name the framework they belong to.
+        _render(src, env, md) {
+          const html = md.render(src, env)
+          if (env.frontmatter?.search === false) return ''
+          const framework = frameworks.find((item) => env.relativePath.startsWith(`${item.key}/`))
+          return framework ? html.replace(/<h1([^>]*)>/, `<h1$1>${framework.name}: `) : html
+        },
+      },
     },
     socialLinks: [
       { icon: 'github', link: 'https://github.com/wendelladriel/laravel-idempotency' },
