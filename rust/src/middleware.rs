@@ -187,11 +187,11 @@ impl Middleware for Idempotent {
             route: store::route_of(&request),
             method: request.method().to_string(),
         };
-        let response = next.run(request).await;
-
-        // A client that disconnects drops this future, but its retry still needs the response,
-        // so storing it runs in a task of its own.
+        // A client that disconnects drops this future, but its retry still needs the response, so
+        // the handler and storing its response run in a task of their own. When the handler
+        // panics, the lock isn't released and expires after the lock timeout.
         laravel::task::spawn(async move {
+            let response = next.run(request).await;
             let stored = remember(response, fingerprint, pending, &config).await;
             release(&lock).await;
             stored
