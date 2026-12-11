@@ -20,13 +20,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Patch updates, and minor updates once a dependency reaches 1.0. Before 1.0 a minor update can break the API.
-      # Only root updates: the go/ and rust/ checks run on path changes, so they can't be required checks.
       # GitHub merges the PR once the required checks pass. Unlike `gh pr merge --auto`, this never merges right away.
       - name: Enable auto-merge
         if: >-
-          steps.metadata.outputs.directory == '/' && (
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          (steps.metadata.outputs.update-type == 'version-update:semver-minor' && steps.metadata.outputs.previous-version != '' && !startsWith(steps.metadata.outputs.previous-version, '0.')))
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' && steps.metadata.outputs.previous-version != '' && !startsWith(steps.metadata.outputs.previous-version, '0.'))
         run: gh api graphql -f query="$QUERY" -f id="$PR_ID"
         env:
           QUERY: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }'
