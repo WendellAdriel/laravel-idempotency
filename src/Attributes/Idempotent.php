@@ -9,6 +9,7 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
 use WendellAdriel\Idempotency\Enums\IdempotencyScope;
 use WendellAdriel\Idempotency\Http\Middleware\Idempotent as IdempotentMiddleware;
 
+// Verification only: checks that ci-passed reports on a PHP-only change. Do not merge.
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
 final class Idempotent extends Middleware
 {
