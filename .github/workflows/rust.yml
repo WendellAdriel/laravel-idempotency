@@ -3,11 +3,11 @@ name: rust
 on:
   push:
     branches: [main]
-    paths: &rust-paths
+    paths:
       - rust/**
       - .github/workflows/rust.yml
-  pull_request:
-    paths: *rust-paths
+  # Pull requests run this through tests.yml, so ci-passed waits for it.
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -3,11 +3,11 @@ name: go
 on:
   push:
     branches: [main]
-    paths: &go-paths
+    paths:
       - go/**
       - .github/workflows/go.yml
-  pull_request:
-    paths: *go-paths
+  # Pull requests run this through tests.yml, so ci-passed waits for it.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
