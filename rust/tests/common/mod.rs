@@ -62,7 +62,7 @@ struct HeaderGuard;
 impl RequestGuard for HeaderGuard {
     type User = User;
 
-    fn user(&self, request: &Request) -> impl Future<Output = laravel::Result<Option<User>>> + Send {
+    fn user(&self, request: &mut Request) -> impl Future<Output = laravel::Result<Option<User>>> + Send {
         std::future::ready(Ok(request.header("x-user").and_then(|id| id.parse().ok()).map(User)))
     }
 }

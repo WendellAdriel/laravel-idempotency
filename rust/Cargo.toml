@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-idempotency"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Safe retries for POST, PUT, and PATCH requests in Laravel for Rust applications."
@@ -28,10 +28,10 @@ futures-channel = "0.3"
 hex = "0.4"
 http-body = "1"
 http-body-util = "0.1"
-laravel = { package = "laravel-rust", version = "0.3.0", default-features = false }
+laravel = { package = "laravel-rust", version = "0.4", default-features = false }
 # For `Identify`, which tells the middleware the logged-in user without knowing the user type. The
 # trait is hidden from Laravel's docs and may change in a minor release.
-laravel-http = { package = "laravel-rust-http", version = "0.3.0", default-features = false }
+laravel-http = { package = "laravel-rust-http", version = "0.4", default-features = false }
 # The framework's own multipart parser, at the release candidate it uses or a later 4.x.
 multer = "4.0.0-rc.1"
 serde = { version = "1", features = ["derive"] }
