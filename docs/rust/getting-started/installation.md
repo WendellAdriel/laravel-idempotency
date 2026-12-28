@@ -8,7 +8,7 @@
 
 ## Requirements
 
-Idempotency for Laravel Rust requires Rust 1.99 or higher and Laravel Rust `0.4`.
+Idempotency for Laravel Rust requires Rust 1.99 or higher and Laravel Rust `0.7`.
 
 ## Installing Idempotency for Laravel Rust
 
@@ -52,7 +52,7 @@ The `minijinja` feature is on by default and registers the `idempotency_field()`
 
 ```toml
 [dependencies]
-laravel-rust-idempotency = { version = "0.2", default-features = false }
+laravel-rust-idempotency = { version = "0.3", default-features = false }
 ```
 
 The `laravel_idempotency::field` function stays available without the feature.
