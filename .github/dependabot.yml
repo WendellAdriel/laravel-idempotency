@@ -29,6 +29,11 @@ updates:
       - "dependencies"
     cooldown:
       default-days: 3
+    # Raise the go.laravel.com minimum only when the package needs a newer version.
+    # update-types applies only to version updates, so security updates still arrive.
+    ignore:
+      - dependency-name: "go.laravel.com"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
 
   - package-ecosystem: "cargo"
     directory: "/rust"
