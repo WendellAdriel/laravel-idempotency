@@ -15,7 +15,7 @@
 
 ## Installation
 
-The crate requires Rust 1.99 or higher and Laravel Rust 0.4.
+The crate requires Rust 1.99 or higher and Laravel Rust 0.7.
 
 Add the crate to a Laravel Rust application:
 
